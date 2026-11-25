@@ -2,5 +2,6 @@
 #include "linreg.h" 
 
 int main() {
-    printf("%s", hello());
+      LinearRegression *m = lr_create(NULL, NULL);
+      lr_destroy(m);
 }
