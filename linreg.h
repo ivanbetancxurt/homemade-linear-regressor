@@ -1,12 +1,16 @@
+#include <stddef.h>
+
 typedef struct {
-    float weight;
-    float bias;
-    float *features;
-    float *targets;
+    double weight;
+    double bias;
+    int epochs;
+    double learning_rate;
 } LinearRegression;
 
-LinearRegression *lr_create(float *features, float* targets);
+LinearRegression *lr_create(void);
 
 void lr_destroy(LinearRegression *model);
 
-float mse(LinearRegression *model);
+int lr_fit(LinearRegression *model, const double *features, const double *targets, size_t n_samples);
+
+double lr_predict(const LinearRegression *model, double x);
