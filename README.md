@@ -122,7 +122,7 @@ $$
 With this convention, we can represent all of our predicted values with an elegant expression:
 
 $$
-\huge \hat{Y} = \tilde{X} \vec{w} \tag{1}
+\huge (1) \qquad \hat{Y} = \tilde{X} \vec{w}
 $$
 
 Now that we justified the augmentaion, we can show how to actually find $\vec{w}$. As I mentioned, the idea is the same; We must find where $\nabla L(\vec{w}) = \vec{0}$. It will make the calculations nicer to express $L(\vec{w})$ differently. Note that 
