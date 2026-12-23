@@ -10,8 +10,10 @@ endif
 
 $(LIB): linreg.c linreg.h
 	$(CC) $(CFLAGS) -shared linreg.c -o $(LIB) -lm
+	@echo "Built $(LIB)"
 
 clean:
 	rm -f $(LIB)
+	@echo "Removed $(LIB)"
 
 .PHONY: clean
