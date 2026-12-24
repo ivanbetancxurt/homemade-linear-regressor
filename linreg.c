@@ -125,7 +125,7 @@ double *lr_predict(const LinearRegression *model, const double *features, size_t
         return NULL;
     }
 
-    if (n_samples == 1) {
+    if (n_samples == 0) {
         fprintf(stderr, "Number of samples must be at least 1.\n");
         return NULL;
     }
