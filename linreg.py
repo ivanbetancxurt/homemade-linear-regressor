@@ -1,0 +1,99 @@
+from ctypes import c_double, c_int, c_size_t, c_void_p, cdll, Structure, POINTER
+from pathlib import Path
+import numpy as np
+
+class Model(Structure):
+    _fields_ = [
+        ("weights", POINTER(c_double)),
+        ("bias", c_double),
+        ("epochs", c_int),
+        ("learning_rate", c_double),
+        ("means", POINTER(c_double)),
+        ("stds", POINTER(c_double)),
+        ("n_features", c_size_t)
+    ]
+
+class LinearRegression:
+    lib = cdll.LoadLibrary(f"{Path(__file__).parent}/liblinreg.dylib")
+
+    def _set_api(self):
+        model_p = POINTER(Model)
+
+        # LR_CREATE
+        self.lib.lr_create.restype = model_p
+
+        # LR_DESTROY
+        self.lib.lr_destroy.restype = c_void_p
+        self.lib.lr_destroy.argtypes = [model_p]
+
+        # LR_FIT
+        self.lib.lr_fit.restype = c_int
+        self.lib.lr_fit.argtypes = [model_p, POINTER(c_double), c_size_t, POINTER(c_double), c_size_t]
+
+        # LR_PREDICT
+        self.lib.lr_predict.restype = POINTER(c_double)
+        self.lib.lr_predict.argtypes = [model_p, POINTER(c_double), c_size_t]
+
+    def __init__(self):
+        self._set_api()
+        self._model = self.lib.lr_create();
+
+        if not self._model:
+            raise MemoryError("Failed to allocate memory for the model.")
+
+    def _validate_data(self, features, targets):
+        np_features = np.ascontiguousarray(features, dtype=np.double)
+        if np_features.ndim == 1:
+            np_features = np_features.reshape(-1, 1)
+        elif np_features.ndim > 2:
+            raise ValueError("Features must be array-like with 1 or 2 dimensions.")
+
+        np_targets = np.ascontiguousarray(targets, dtype=np.double)
+        if np_targets.ndim != 1:
+            raise ValueError("Targets must be array-like with 1 dimension.")
+
+        if np_features.shape[0] != len(np_targets):
+            raise ValueError(f"Features has {np_features.shape[0]} rows but targets have {len(np_targets)} entries.")
+
+        return np_features, np_targets
+
+    def fit(self, features, targets):
+        np_features, np_targets = self._validate_data(features, targets)
+
+        c_features = np_features.ctypes.data_as(POINTER(c_double))
+        c_targets = np_targets.ctypes.data_as(POINTER(c_double))
+
+        res = self.lib.lr_fit(self._model, c_features, np_features.shape[1], c_targets, len(np_targets))
+        
+        if res == -1:
+            raise RuntimeError("lr_fit failed. See details in stderr.")
+        
+        return self
+
+    @property
+    def weights(self):
+        weights_p = self._model.contents.weights
+        if not weights_p:
+            return None
+
+        return np.array(weights_p[:self._model.contents.n_features])
+
+    @property
+    def epochs(self):
+        return self._model.contents.epochs
+
+    @epochs.setter
+    def epochs(self, epochs):
+        self._model.contents.epochs = epochs
+
+    @property
+    def learning_rate(self):
+        return self._model.contents.learning_rate
+
+    @learning_rate.setter
+    def learning_rate(self, learning_rate):
+        self._model.contents.learning_rate = learning_rate
+
+    def __del__(self):
+        if self._model:
+            LinearRegression.lib.lr_destroy(self._model)
