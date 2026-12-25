@@ -47,6 +47,10 @@ void lr_destroy(LinearRegression *model) {
     free(model);
 }
 
+void lr_free(double *ptr) {
+    free(ptr);
+}
+
 static double *_means(const double *features, size_t n_features, size_t n_samples) {
     double *means = malloc(n_features * sizeof(double));
     if (means == NULL) {

@@ -25,6 +25,7 @@ LinearRegression *lr_create(void);
  */
 void lr_destroy(LinearRegression *model);
 
+void lr_free(double *ptr);
 
 /*
  * Fit the given model to the provided data using batch gradient descent.

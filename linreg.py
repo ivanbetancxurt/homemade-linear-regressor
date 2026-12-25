@@ -23,8 +23,12 @@ class LinearRegression:
         self.lib.lr_create.restype = model_p
 
         # LR_DESTROY
-        self.lib.lr_destroy.restype = c_void_p
+        self.lib.lr_destroy.restype = None
         self.lib.lr_destroy.argtypes = [model_p]
+
+        # LR_FREE
+        self.lib.lr_free.restype = None
+        self.lib.lr_free.argtypes = [POINTER(c_double)]
 
         # LR_FIT
         self.lib.lr_fit.restype = c_int
@@ -41,14 +45,19 @@ class LinearRegression:
         if not self._model:
             raise MemoryError("Failed to allocate memory for the model.")
 
-    def _validate_data(self, features, targets):
+    def _validate_features(self, features):
         np_features = np.ascontiguousarray(features, dtype=np.double)
         if np_features.ndim == 1:
             np_features = np_features.reshape(-1, 1)
         elif np_features.ndim > 2:
             raise ValueError("Features must be array-like with 1 or 2 dimensions.")
 
+        return np_features
+
+    def _validate_training_data(self, features, targets):
+        np_features = self._validate_features(features)
         np_targets = np.ascontiguousarray(targets, dtype=np.double)
+
         if np_targets.ndim != 1:
             raise ValueError("Targets must be array-like with 1 dimension.")
 
@@ -58,7 +67,7 @@ class LinearRegression:
         return np_features, np_targets
 
     def fit(self, features, targets):
-        np_features, np_targets = self._validate_data(features, targets)
+        np_features, np_targets = self._validate_training_data(features, targets)
 
         c_features = np_features.ctypes.data_as(POINTER(c_double))
         c_targets = np_targets.ctypes.data_as(POINTER(c_double))
@@ -70,13 +79,53 @@ class LinearRegression:
         
         return self
 
+    def predict(self, X):
+        if not self._model.contents.weights:
+            raise RuntimeError("Model must be trained before inference.")
+
+        np_X = self._validate_features(X)
+        if np_X.shape[1] != self._model.contents.n_features:
+            raise RuntimeError(f"Data has {np_X.shape[1]} features but the model was trained on {self._model.contents.n_features} features.")
+
+        n_samples = np_X.shape[0]
+        c_X = np_X.ctypes.data_as(POINTER(c_double))
+        
+        preds = self.lib.lr_predict(self._model, c_X, n_samples)
+
+        if not preds:
+            raise RuntimeError("lr_predict failed. See details in stderr.")
+
+        np_preds = np.array(preds[:n_samples])
+        self.lib.lr_free(preds)
+
+        return np_preds
+
     @property
     def weights(self):
-        weights_p = self._model.contents.weights
-        if not weights_p:
+        weights_ptr = self._model.contents.weights
+        if not weights_ptr:
             return None
 
-        return np.array(weights_p[:self._model.contents.n_features])
+        n = self._model.contents.n_features
+
+        weights = np.array(weights_ptr[:n])        
+        stds = np.array(self._model.contents.stds[:n])
+
+        return weights / stds
+
+    @property
+    def bias(self):
+        weights_ptr = self._model.contents.weights
+        if not weights_ptr:
+            return None
+
+        n = self._model.contents.n_features
+
+        weights = np.array(weights_ptr[:n])        
+        means = np.array(self._model.contents.means[:n])
+        stds = np.array(self._model.contents.stds[:n])
+
+        return self._model.contents.bias - np.sum((weights * means) / stds)
 
     @property
     def epochs(self):
